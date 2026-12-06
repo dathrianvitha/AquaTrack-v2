@@ -18,7 +18,8 @@ import {
   Tag,
   IndianRupee,
   ShieldAlert,
-  Info
+  Info,
+  RotateCcw
 } from 'lucide-react';
 
 import { Card, CardHeader, CardTitle, CardDescription, CardBody } from '../../components/Card';
@@ -26,6 +27,7 @@ import { Button } from '../../components/Button';
 import { Badge } from '../../components/Badge';
 import { Modal } from '../../components/Modal';
 import { EmptyState } from '../../components/EmptyState';
+import { Select } from '../../components/Select';
 import dashboardService from '../../services/dashboardService';
 import { useAuth } from '../../context/AuthContext';
 import { useSites } from '../../context/SiteContext';
@@ -51,6 +53,10 @@ export default function Dashboard() {
   const [isTankReviewOpen, setIsTankReviewOpen] = useState(false);
   const [isActiveCropsReviewOpen, setIsActiveCropsReviewOpen] = useState(false);
   const [isCompletedCropsReviewOpen, setIsCompletedCropsReviewOpen] = useState(false);
+
+  // Completed Crop Batches Review Filters
+  const [completedSiteFilter, setCompletedSiteFilter] = useState('');
+  const [completedTankFilter, setCompletedTankFilter] = useState('');
 
   useEffect(() => {
     let isMounted = true;
@@ -89,6 +95,65 @@ export default function Dashboard() {
   const completedCropsList = useMemo(() => {
     return (crops || []).filter((c) => c.rawStatus === 'COMPLETED' || c.status === 'Completed' || c.status === 'COMPLETED');
   }, [crops]);
+
+  const completedSiteOptions = useMemo(() => [
+    { value: '', label: 'All Sites' },
+    ...(sites || []).map((s) => ({
+      value: String(s.id),
+      label: s.siteName || s.name || 'Site',
+    })),
+  ], [sites]);
+
+  const completedTankOptions = useMemo(() => {
+    const availableTanks = completedSiteFilter
+      ? (tanks || []).filter(
+          (t) => String(t.siteId || t.site?.id || '') === String(completedSiteFilter)
+        )
+      : (tanks || []);
+
+    return [
+      { value: '', label: 'All Tanks' },
+      ...availableTanks.map((t) => {
+        const tankName = t.tankName || t.name || 'Tank';
+        const siteName = t.site?.siteName || t.siteName || '';
+        const label = (!completedSiteFilter && siteName)
+          ? `${tankName} — ${siteName}`
+          : tankName;
+        return { value: String(t.id), label };
+      }),
+    ];
+  }, [tanks, completedSiteFilter]);
+
+  const filteredCompletedCropsList = useMemo(() => {
+    return (completedCropsList || []).filter((crop) => {
+      const cropSiteId = String(crop.siteId || crop.tank?.siteId || crop.tank?.site?.id || '');
+      const cropTankId = String(crop.tankId || crop.tank?.id || '');
+
+      if (completedSiteFilter && cropSiteId !== String(completedSiteFilter)) {
+        return false;
+      }
+      if (completedTankFilter && cropTankId !== String(completedTankFilter)) {
+        return false;
+      }
+      return true;
+    });
+  }, [completedCropsList, completedSiteFilter, completedTankFilter]);
+
+  const handleCompletedSiteFilterChange = (e) => {
+    setCompletedSiteFilter(e.target.value);
+    setCompletedTankFilter('');
+  };
+
+  const handleResetCompletedFilters = () => {
+    setCompletedSiteFilter('');
+    setCompletedTankFilter('');
+  };
+
+  const handleCloseCompletedCropsReview = () => {
+    setIsCompletedCropsReviewOpen(false);
+    setCompletedSiteFilter('');
+    setCompletedTankFilter('');
+  };
 
   // Dynamic counts using real database context and backend stats fallback
   const totalTanksCount = tanks.length > 0 ? tanks.length : (stats.totalTanks ?? 0);
@@ -554,15 +619,67 @@ export default function Dashboard() {
       {/* ============================================================ */}
       <Modal
         isOpen={isCompletedCropsReviewOpen}
-        onClose={() => setIsCompletedCropsReviewOpen(false)}
+        onClose={handleCloseCompletedCropsReview}
         title="Completed Crop Batches Review"
         description="Historical log of all successfully completed and harvested crop batches."
         size="xl"
       >
         <div className="space-y-4">
-          {completedCropsList.length > 0 ? (
-            <div className="space-y-3 max-h-[65vh] overflow-y-auto pr-1">
-              {completedCropsList.map((crop) => {
+          {/* Site-Wise & Tank-Wise Filters */}
+          <div className="flex flex-col sm:flex-row sm:items-end gap-3 p-3 rounded-xl bg-background/70 border border-border/70">
+            <div className="flex-1 min-w-0">
+              <Select
+                id="completed-batches-site-filter"
+                label="Site"
+                placeholder=""
+                options={completedSiteOptions}
+                value={completedSiteFilter}
+                onChange={handleCompletedSiteFilterChange}
+                fullWidth
+              />
+            </div>
+
+            <div className="flex-1 min-w-0">
+              <Select
+                id="completed-batches-tank-filter"
+                label="Tank"
+                placeholder=""
+                options={completedTankOptions}
+                value={completedTankFilter}
+                onChange={(e) => setCompletedTankFilter(e.target.value)}
+                fullWidth
+              />
+            </div>
+
+            {(completedSiteFilter || completedTankFilter) && (
+              <div className="shrink-0">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleResetCompletedFilters}
+                  icon={<RotateCcw className="w-3.5 h-3.5 text-danger" />}
+                  className="text-xs text-danger font-medium hover:bg-danger-light/50 h-[42px]"
+                  title="Reset Filters"
+                >
+                  Reset
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {completedCropsList.length > 0 && (
+            <div className="flex items-center justify-between text-[11px] text-text-secondary px-1">
+              <span>
+                Showing <strong className="text-text-primary">{filteredCompletedCropsList.length}</strong> of{' '}
+                <strong className="text-text-primary">{completedCropsList.length}</strong> completed{' '}
+                {completedCropsList.length === 1 ? 'batch' : 'batches'}
+              </span>
+            </div>
+          )}
+
+          {filteredCompletedCropsList.length > 0 ? (
+            <div className="space-y-3 max-h-[60vh] overflow-y-auto pr-1">
+              {filteredCompletedCropsList.map((crop) => {
                 const cropHarvests = (harvests || []).filter(
                   (h) => String(h.cropId || h.crop?.id) === String(crop.id)
                 );
@@ -669,11 +786,20 @@ export default function Dashboard() {
                           <CheckCircle2 className="w-4 h-4" />
                         </div>
                         <div>
-                          <h4 className="font-bold text-sm text-text-primary">
-                            Batch #{crop.batchNumber || crop.cropName}
+                          <h4 className="font-bold text-sm sm:text-base text-text-primary">
+                            {crop.tankName || crop.tank?.tankName || 'Tank'}
                           </h4>
-                          <span className="text-[11px] text-text-secondary flex items-center gap-1">
-                            <Waves className="w-3 h-3 text-primary" /> {crop.tankName || crop.tank?.tankName || 'Tank'}
+                          <span className="text-[11px] text-text-secondary flex flex-wrap items-center gap-1.5">
+                            <span>Batch #{crop.batchNumber || crop.cropName || 'N/A'}</span>
+                            {(crop.siteName || crop.tank?.site?.siteName) && (
+                              <>
+                                <span className="text-border">•</span>
+                                <span className="inline-flex items-center gap-0.5">
+                                  <MapPin className="w-3 h-3 text-primary" />
+                                  {crop.siteName || crop.tank?.site?.siteName}
+                                </span>
+                              </>
+                            )}
                           </span>
                         </div>
                       </div>
@@ -790,6 +916,21 @@ export default function Dashboard() {
                 );
               })}
             </div>
+          ) : completedSiteFilter || completedTankFilter ? (
+            <EmptyState
+              title="No Matching Completed Batches"
+              description="No completed crop batches match the selected site or tank filter."
+              action={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleResetCompletedFilters}
+                  icon={<RotateCcw className="w-3.5 h-3.5" />}
+                >
+                  Reset Filters
+                </Button>
+              }
+            />
           ) : (
             <EmptyState
               title="No Completed Batches"
@@ -801,7 +942,7 @@ export default function Dashboard() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setIsCompletedCropsReviewOpen(false)}
+              onClick={handleCloseCompletedCropsReview}
             >
               Close Review
             </Button>
