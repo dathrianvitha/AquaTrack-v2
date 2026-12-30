@@ -15,7 +15,9 @@ import {
   Waves,
   X,
   AlertCircle,
-  Filter
+  Filter,
+  TrendingUp,
+  TrendingDown
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -428,6 +430,46 @@ export default function Reports() {
   const expenseHistory = reportData?.expenseHistory || [];
   const harvestHistory = reportData?.harvestHistory || [];
 
+  // Net Profit / Net Loss calculation matching Dashboard logic (Total Revenue - Total Expenses including Harvest Expenses)
+  const netProfitSummary = useMemo(() => {
+    const totalHarvestRevenue = summary.totalHarvestRevenue !== undefined
+      ? (parseFloat(summary.totalHarvestRevenue) || 0)
+      : (harvestHistory || []).reduce(
+          (acc, h) =>
+            acc +
+            (parseFloat(h.revenue) ||
+              (parseFloat(h.harvestWeight || h.production || 0) * (parseFloat(h.sellingPrice) || 0))),
+          0
+        );
+
+    const totalHarvestExpenses = (harvestHistory || []).reduce(
+      (acc, h) =>
+        acc +
+        (parseFloat(h.harvestExpense) || 0) +
+        (parseFloat(h.transportationCost) || 0),
+      0
+    );
+
+    const totalAllExpenses = Math.round(
+      (parseFloat(summary.totalExpenses) || 0) + totalHarvestExpenses
+    );
+
+    const netProfit = Math.round(totalHarvestRevenue - totalAllExpenses);
+    const isLoss = netProfit < 0;
+    const label = isLoss ? 'Net Loss' : 'Net Profit';
+    const displayAmount = Math.abs(netProfit);
+
+    return {
+      netProfit,
+      isLoss,
+      label,
+      displayAmount,
+      formattedValue: `₹${displayAmount.toLocaleString('en-IN')}`,
+      totalHarvestRevenue,
+      totalAllExpenses,
+    };
+  }, [summary, harvestHistory]);
+
   const selectedSiteObject = displaySites.find((s) => String(s.id) === String(selectedSiteId));
   const selectedTankObject = displayTanks.find((t) => String(t.id) === String(selectedTankId));
 
@@ -490,6 +532,7 @@ export default function Reports() {
     rows.push([escapeCell('Pond Lease Cost'), summary.totalPondLeaseCost || 0]);
     rows.push([escapeCell('Other Expenses'), summary.totalExpenseCost || 0]);
     rows.push([escapeCell('Total Expenditure'), summary.totalExpenses || 0]);
+    rows.push([escapeCell(netProfitSummary.label), escapeCell(netProfitSummary.formattedValue)]);
     rows.push([]);
     rows.push([escapeCell('--------------------------------------------------')]);
     rows.push([]);
@@ -989,6 +1032,61 @@ export default function Reports() {
               </div>
             </Card>
           </div>
+
+          {/* NET PROFIT / NET LOSS SECTION */}
+          <Card
+            padding="compact"
+            className={`border shadow-2xs ${
+              netProfitSummary.isLoss
+                ? 'bg-danger-light/30 border-danger/30'
+                : 'bg-emerald-50/60 border-emerald-200/80'
+            }`}
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                    netProfitSummary.isLoss
+                      ? 'bg-danger/10 text-danger'
+                      : 'bg-emerald-100 text-emerald-700'
+                  }`}
+                >
+                  {netProfitSummary.isLoss ? (
+                    <TrendingDown className="w-5 h-5" />
+                  ) : (
+                    <TrendingUp className="w-5 h-5" />
+                  )}
+                </div>
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-text-secondary block">
+                    Financial Summary
+                  </span>
+                  <h3
+                    className={`text-lg sm:text-xl font-extrabold tracking-tight ${
+                      netProfitSummary.isLoss ? 'text-danger' : 'text-emerald-700'
+                    }`}
+                  >
+                    {netProfitSummary.label}: {netProfitSummary.formattedValue}
+                  </h3>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4 text-xs text-text-secondary">
+                <div>
+                  <span className="text-[10px] uppercase font-semibold block">Harvest Revenue</span>
+                  <span className="font-bold text-text-primary">
+                    ₹{Math.round(netProfitSummary.totalHarvestRevenue).toLocaleString('en-IN')}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase font-semibold block">Total Expenses</span>
+                  <span className="font-bold text-text-primary">
+                    ₹{netProfitSummary.totalAllExpenses.toLocaleString('en-IN')}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </Card>
 
           {/* PIE CHART SECTION */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
