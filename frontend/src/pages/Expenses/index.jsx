@@ -22,10 +22,11 @@ export default function Expenses() {
   const { expenses = [], addExpense, updateExpense, deleteExpense, loading, error } = useExpenses();
   const { tanks = [] } = useTanks();
 
-  // Filter State (Category, Site, & Tank filters)
+  // Filter State (Category, Site, Tank, & Date filters)
   const [categoryFilter, setCategoryFilter] = useState('');
   const [siteFilter, setSiteFilter] = useState('');
   const [tankFilter, setTankFilter] = useState('');
+  const [dateFilter, setDateFilter] = useState('');
 
   // Modal Control States
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -81,9 +82,23 @@ export default function Expenses() {
         return false;
       }
 
+      // 4. Date Filter check
+      if (dateFilter) {
+        let expDateStr = '';
+        if (exp.date) {
+          const parsed = new Date(exp.date);
+          if (!isNaN(parsed.getTime())) {
+            expDateStr = parsed.toISOString().split('T')[0];
+          }
+        }
+        if (expDateStr !== dateFilter) {
+          return false;
+        }
+      }
+
       return true;
     });
-  }, [expenses, categoryFilter, siteFilter, tankFilter, tanks]);
+  }, [expenses, categoryFilter, siteFilter, tankFilter, dateFilter, tanks]);
 
   // Operational Metrics Summary (Total Expenses Amount & Total Records Count)
   const stats = useMemo(() => {
@@ -158,6 +173,7 @@ export default function Expenses() {
     setCategoryFilter('');
     setSiteFilter('');
     setTankFilter('');
+    setDateFilter('');
   };
 
   return (
@@ -217,7 +233,7 @@ export default function Expenses() {
         </Card>
       </div>
 
-      {/* 3. FILTERS AREA (Select Category, Select Site & Select Tank) */}
+      {/* 3. FILTERS AREA (Select Category, Select Site, Select Tank & Date) */}
       <ExpenseFilters
         categoryFilter={categoryFilter}
         onCategoryChange={setCategoryFilter}
@@ -225,6 +241,8 @@ export default function Expenses() {
         onSiteChange={handleSiteChange}
         tankFilter={tankFilter}
         onTankChange={setTankFilter}
+        dateFilter={dateFilter}
+        onDateChange={setDateFilter}
         onReset={handleResetFilters}
       />
 
@@ -246,15 +264,15 @@ export default function Expenses() {
           <EmptyState
             title="No Expenses Recorded"
             description={
-              categoryFilter || siteFilter || tankFilter
+              categoryFilter || siteFilter || tankFilter || dateFilter
                 ? "No expense records match your selected filter criteria. Try resetting filters."
                 : "Log farm operating expenses to track overall production expenditure."
             }
             actionLabel={
-              categoryFilter || siteFilter || tankFilter ? "Reset Filters" : "Add New Expense"
+              categoryFilter || siteFilter || tankFilter || dateFilter ? "Reset Filters" : "Add New Expense"
             }
             onAction={
-              categoryFilter || siteFilter || tankFilter ? handleResetFilters : handleOpenAdd
+              categoryFilter || siteFilter || tankFilter || dateFilter ? handleResetFilters : handleOpenAdd
             }
           />
         </Card>
