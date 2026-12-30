@@ -14,6 +14,8 @@ export const MEDICINE_TYPES = [
   'PP',
   'Teaseed Cake',
   'Decomposer',
+  'Formalin',
+  'Dflow',
   'Other',
 ];
 

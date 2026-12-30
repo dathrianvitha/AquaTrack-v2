@@ -1,6 +1,7 @@
 import React from 'react';
-import { RotateCcw } from 'lucide-react';
+import { RotateCcw, X } from 'lucide-react';
 import { Select } from '../Select';
+import { Input } from '../Input';
 import { Button } from '../Button';
 import { EXPENSE_CATEGORY_OPTIONS } from '../../constants/expenseData';
 import { useSites } from '../../context/SiteContext';
@@ -16,6 +17,8 @@ export const ExpenseFilters = ({
   onSiteChange,
   tankFilter = '',
   onTankChange,
+  dateFilter = '',
+  onDateChange,
   onReset,
   className = '',
 }) => {
@@ -57,7 +60,7 @@ export const ExpenseFilters = ({
     ...EXPENSE_CATEGORY_OPTIONS,
   ];
 
-  const hasActiveFilters = Boolean(categoryFilter || siteFilter || tankFilter);
+  const hasActiveFilters = Boolean(categoryFilter || siteFilter || tankFilter || dateFilter);
 
   return (
     <div className={`flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-surface border border-border rounded-xl p-4 shadow-xs ${className}`}>
@@ -94,6 +97,31 @@ export const ExpenseFilters = ({
             placeholder=""
             fullWidth
           />
+        </div>
+
+        {/* Date Filter */}
+        <div className="flex items-center gap-1.5">
+          <div className="w-44 sm:w-48">
+            <Input
+              type="date"
+              value={dateFilter}
+              onChange={(e) => onDateChange && onDateChange(e.target.value)}
+              placeholder="Select Date"
+              aria-label="Filter by date"
+              className="text-xs"
+            />
+          </div>
+          {dateFilter && (
+            <button
+              type="button"
+              onClick={() => onDateChange && onDateChange('')}
+              className="p-2 rounded-lg border border-border bg-surface text-text-secondary hover:text-danger hover:border-danger/40 transition-colors cursor-pointer shrink-0"
+              title="Clear date filter"
+              aria-label="Clear date filter"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
 
         {hasActiveFilters && (

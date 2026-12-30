@@ -21,8 +21,9 @@ export default function PondLeaseManagement() {
   const { tanks } = useTanks();
   const { sites = [] } = useSites();
 
-  // Site Filter State
+  // Site & Tank Filter State
   const [selectedSiteFilter, setSelectedSiteFilter] = useState('ALL');
+  const [selectedTankFilter, setSelectedTankFilter] = useState('ALL');
 
   // Dynamic Site Filter Options
   const siteFilterOptions = useMemo(() => {
@@ -42,21 +43,64 @@ export default function PondLeaseManagement() {
     return tanks.filter((t) => String(t.siteId || t.site?.id || '') === filterSiteIdStr);
   }, [tanks, selectedSiteFilter]);
 
-  // Leases filtered by selected site ID via actual siteId / tankId relationships
-  const filteredLeases = useMemo(() => {
-    if (!selectedSiteFilter || selectedSiteFilter === 'ALL') return leases;
-    const filterSiteIdStr = String(selectedSiteFilter);
-    const siteTankIds = new Set(siteTanksForFilter.map((t) => String(t.id)));
+  // Dynamic Tank Filter Options (respecting selected site)
+  const tankFilterOptions = useMemo(() => {
+    return [
+      { value: 'ALL', label: 'All Tanks' },
+      ...(siteTanksForFilter || []).map((t) => {
+        const rawName = t.tankName || t.name || 'Tank';
+        const siteName = t.site?.siteName || t.siteName || '';
+        const label = (selectedSiteFilter === 'ALL' && siteName)
+          ? `${rawName} — ${siteName}`
+          : rawName;
+        return {
+          value: String(t.id),
+          label,
+        };
+      }),
+    ];
+  }, [siteTanksForFilter, selectedSiteFilter]);
 
-    return leases.filter((lease) => {
-      const leaseTankSiteId = String(lease.tank?.siteId || lease.tank?.site?.id || '');
-      if (leaseTankSiteId && leaseTankSiteId === filterSiteIdStr) {
-        return true;
+  const handleSiteFilterChange = (newSiteId) => {
+    setSelectedSiteFilter(newSiteId);
+    if (selectedTankFilter !== 'ALL' && newSiteId !== 'ALL') {
+      const matchingTank = (tanks || []).find(
+        (t) => String(t.id) === String(selectedTankFilter)
+      );
+      const tankSiteId = String(matchingTank?.siteId || matchingTank?.site?.id || '');
+      if (!matchingTank || tankSiteId !== String(newSiteId)) {
+        setSelectedTankFilter('ALL');
       }
-      const leaseTankId = String(lease.tankId || lease.tank?.id || '');
-      return siteTankIds.has(leaseTankId);
-    });
-  }, [leases, siteTanksForFilter, selectedSiteFilter]);
+    }
+  };
+
+  // Leases filtered by selected site ID and/or selected tank ID
+  const filteredLeases = useMemo(() => {
+    let result = leases;
+
+    if (selectedSiteFilter && selectedSiteFilter !== 'ALL') {
+      const filterSiteIdStr = String(selectedSiteFilter);
+      const siteTankIds = new Set(siteTanksForFilter.map((t) => String(t.id)));
+
+      result = result.filter((lease) => {
+        const leaseTankSiteId = String(lease.tank?.siteId || lease.tank?.site?.id || '');
+        if (leaseTankSiteId && leaseTankSiteId === filterSiteIdStr) {
+          return true;
+        }
+        const leaseTankId = String(lease.tankId || lease.tank?.id || '');
+        return siteTankIds.has(leaseTankId);
+      });
+    }
+
+    if (selectedTankFilter && selectedTankFilter !== 'ALL') {
+      const filterTankIdStr = String(selectedTankFilter);
+      result = result.filter(
+        (lease) => String(lease.tankId || lease.tank?.id || '') === filterTankIdStr
+      );
+    }
+
+    return result;
+  }, [leases, siteTanksForFilter, selectedSiteFilter, selectedTankFilter]);
 
   // Modals & Active View State
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -435,19 +479,42 @@ export default function PondLeaseManagement() {
             <h2 className="text-base font-semibold text-text-primary">Pond Leases Overview</h2>
             <span className="text-xs text-text-secondary font-medium">{filteredLeases.length} records found</span>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider">Site Filter:</span>
-            <select
-              className="px-3 py-1.5 text-xs font-semibold border border-border rounded-lg bg-white text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary shadow-2xs cursor-pointer"
-              value={selectedSiteFilter}
-              onChange={(e) => setSelectedSiteFilter(e.target.value)}
-            >
-              {siteFilterOptions.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-text-secondary uppercase tracking-wider">Site Filter:</span>
+              <select
+                className="px-3 py-1.5 text-xs font-semibold border border-border rounded-lg bg-white text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary shadow-2xs cursor-pointer"
+                value={selectedSiteFilter}
+                onChange={(e) => handleSiteFilterChange(e.target.value)}
+              >
+                {siteFilterOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="pond-lease-tank-filter"
+                className="text-xs font-semibold text-text-secondary uppercase tracking-wider"
+              >
+                Select Tank:
+              </label>
+              <select
+                id="pond-lease-tank-filter"
+                className="px-3 py-1.5 text-xs font-semibold border border-border rounded-lg bg-white text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary shadow-2xs cursor-pointer"
+                value={selectedTankFilter}
+                onChange={(e) => setSelectedTankFilter(e.target.value)}
+              >
+                {tankFilterOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
 
@@ -528,14 +595,18 @@ export default function PondLeaseManagement() {
         ) : (
           <div className="p-8">
             <EmptyState
-              title={selectedSiteFilter !== 'ALL' ? "No Pond Leases Found for Selected Site" : "No Pond Leases Configured"}
+              title={
+                selectedSiteFilter !== 'ALL' || selectedTankFilter !== 'ALL'
+                  ? "No Pond Leases Found for Selected Filters"
+                  : "No Pond Leases Configured"
+              }
               description={
-                selectedSiteFilter !== 'ALL'
-                  ? "There are no pond lease records associated with tanks in the selected site."
+                selectedSiteFilter !== 'ALL' || selectedTankFilter !== 'ALL'
+                  ? "There are no pond lease records matching the selected site or tank filter."
                   : "Add a lease duration and total lease cost for your farm tanks to automatically compute daily and crop-wise lease cost allocation."
               }
-              actionLabel={selectedSiteFilter !== 'ALL' ? undefined : "Add New Pond Lease"}
-              onAction={selectedSiteFilter !== 'ALL' ? undefined : handleOpenAdd}
+              actionLabel={selectedSiteFilter !== 'ALL' || selectedTankFilter !== 'ALL' ? undefined : "Add New Pond Lease"}
+              onAction={selectedSiteFilter !== 'ALL' || selectedTankFilter !== 'ALL' ? undefined : handleOpenAdd}
             />
           </div>
         )}
